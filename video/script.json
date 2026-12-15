@@ -1,0 +1,18 @@
+[
+ [1, "Modern aircraft rely on one invisible guide to know where they are: / GPS."],
+ [2, "Satellites send timing signals, / and the receiver turns them into a precise position."],
+ [3, "But those signals are faint. // Jamming drowns them in noise, / and the position disappears."],
+ [4, "Spoofing is harder to spot: / fake signals quietly drag the reported position off course. // When navigation depends on GPS alone, / one weak signal becomes a serious vulnerability."],
+ [5, "TrueVector is an adaptive multi-sensor navigation system. // Instead of trusting one source, / it listens to five."],
+ [6, "GPS gives a precise fix from space, / when the signal can be trusted. // INS, the inertial navigation system, tracks every movement from inside the aircraft. / It can't be jammed, / but it slowly drifts."],
+ [7, "Magnetic navigation, / MagNav, / reads the Earth's magnetic field below, / and matches it against a magnetic map."],
+ [8, "Vision-based navigation recognises landmarks on the ground through a camera, / as long as it can see."],
+ [9, "And terrain navigation measures the height of the ground below, / and matches its shape to a terrain map."],
+ [10, "Each one fails in a different place, / so together they cover each other's gaps. // TrueVector checks how reliable every source is, / chooses a primary navigation strategy, / and adapts when one can no longer be trusted."],
+ [11, "Every second, each source gets a trust score. // Is it working in these conditions? / And does it agree with the others?"],
+ [12, "Watch what happens when GPS starts to drift. // Its position no longer matches the rest, / so its trust falls. // The system flags the problem, / and excludes GPS. // MagNav and Vision become the primary sources, / and the aircraft keeps navigating on information it can trust."],
+ [13, "This is the TrueVector prototype: / an interactive platform that replays a full simulated flight. // On the left, trust for every sensor. / On the right, navigation status, / the primary source, / and how confident the position is."],
+ [14, "Alerts explain what changed, / and why, / in plain language."],
+ [15, "Along the timeline, you can replay jamming, / spoofing, / night flight, / and flat magnetic terrain. // And the compare view shows, in simulation, / how adaptive trust stays closer to the true path."],
+ [16, "Navigation should never depend on a single point of failure. // By combining multiple navigation technologies with continuous sensor monitoring and adaptive trust-based selection, / our system aims to provide a more resilient approach to aircraft navigation. // Because when GPS cannot be trusted, / navigation must still find a way forward."]
+]
