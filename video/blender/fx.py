@@ -142,7 +142,7 @@ def icon(name):
     me = bpy.data.meshes.new(name); me.from_pydata(V, [], [list(range(len(V)))]); me.update()
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
     sol = o.modifiers.new('s', 'SOLIDIFY'); sol.thickness = 2 * s
-    o.data.materials.append(emissive('IconWhite', (1, 1, 1), 3.0)); return o
+    o.data.materials.append(emissive('IconWhite', (0.82, 0.96, 1.0), 1.0)); return o
 
 def path_tube(name, mat, ns=96):
     """tube along a polyline of ns+1 points; UV.y runs 0..1 along it; radius follows camera distance"""

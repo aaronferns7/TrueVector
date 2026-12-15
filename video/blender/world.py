@@ -149,19 +149,63 @@ def terrain_material():
     gp = node(nt, 'ShaderNodeMath', (-700, -1500), operation='MULTIPLY'); link(nt, tn.outputs[0], gp.inputs[0]); link(nt, mpp.outputs[0], gp.inputs[1])
     gpx = node(nt, 'ShaderNodeMath', (-550, -1500), operation='MAXIMUM'); link(nt, gp.outputs[0], gpx.inputs[0]); gpx.inputs[1].default_value = 1e-5
     minor = line(2.0, 1.0, -400); major = line(11.0, 1.6, 900)
+    # spot: brighter around the aircraft, 0.35 + 0.9 exp(-d^2 / 9000) (app units)
+    planepos = node(nt, 'ShaderNodeCombineXYZ', (1800, -2000)); planepos.name = 'planepos'
+    pxy = node(nt, 'ShaderNodeVectorMath', (1800, -2200), operation='MULTIPLY'); link(nt, geo.outputs['Position'], pxy.inputs[0]); pxy.inputs[1].default_value = (1, 1, 0)
+    qxy = node(nt, 'ShaderNodeVectorMath', (1800, -2400), operation='MULTIPLY'); link(nt, planepos.outputs[0], qxy.inputs[0]); qxy.inputs[1].default_value = (1, 1, 0)
+    dpl = node(nt, 'ShaderNodeVectorMath', (2000, -2200), operation='DISTANCE'); link(nt, pxy.outputs[0], dpl.inputs[0]); link(nt, qxy.outputs[0], dpl.inputs[1])
+    dpu = node(nt, 'ShaderNodeMath', (2150, -2200), operation='DIVIDE'); link(nt, dpl.outputs['Value'], dpu.inputs[0]); dpu.inputs[1].default_value = U
+    dp2 = node(nt, 'ShaderNodeMath', (2300, -2200), operation='MULTIPLY'); link(nt, dpu.outputs[0], dp2.inputs[0]); link(nt, dpu.outputs[0], dp2.inputs[1])
+    dpe = node(nt, 'ShaderNodeMath', (2450, -2200), operation='MULTIPLY'); link(nt, dp2.outputs[0], dpe.inputs[0]); dpe.inputs[1].default_value = -1 / 9000
+    dpx = node(nt, 'ShaderNodeMath', (2600, -2200), operation='EXPONENT'); link(nt, dpe.outputs[0], dpx.inputs[0])
+    spot = node(nt, 'ShaderNodeMath', (2750, -2200), operation='MULTIPLY_ADD'); link(nt, dpx.outputs[0], spot.inputs[0]); spot.inputs[1].default_value = 0.9; spot.inputs[2].default_value = 0.35
+    # shimmer 0.75 + 0.25 sin(h*0.9 - time*1.6 + x*0.01)
+    utime = node(nt, 'ShaderNodeValue', (1800, -2600)); utime.name = 'utime'; utime.outputs[0].default_value = 0.0
+    sh1 = node(nt, 'ShaderNodeMath', (2000, -2600), operation='MULTIPLY'); link(nt, hu.outputs[0], sh1.inputs[0]); sh1.inputs[1].default_value = 0.9
+    sh2 = node(nt, 'ShaderNodeMath', (2150, -2600), operation='MULTIPLY_ADD'); link(nt, utime.outputs[0], sh2.inputs[0]); sh2.inputs[1].default_value = -1.6; link(nt, sh1.outputs[0], sh2.inputs[2])
+    sxu = node(nt, 'ShaderNodeMath', (2150, -2800), operation='MULTIPLY'); link(nt, sep.outputs['X'], sxu.inputs[0]); sxu.inputs[1].default_value = 0.01 / U
+    sh3 = node(nt, 'ShaderNodeMath', (2300, -2600), operation='ADD'); link(nt, sh2.outputs[0], sh3.inputs[0]); link(nt, sxu.outputs[0], sh3.inputs[1])
+    sh4 = node(nt, 'ShaderNodeMath', (2450, -2600), operation='SINE'); link(nt, sh3.outputs[0], sh4.inputs[0])
+    shim = node(nt, 'ShaderNodeMath', (2600, -2600), operation='MULTIPLY_ADD'); link(nt, sh4.outputs[0], shim.inputs[0]); shim.inputs[1].default_value = 0.25; shim.inputs[2].default_value = 0.75
     c1 = node(nt, 'ShaderNodeMath', (2200, -1200), operation='MULTIPLY'); link(nt, minor.outputs[0], c1.inputs[0]); c1.inputs[1].default_value = 0.45
     c2 = node(nt, 'ShaderNodeMath', (2200, -1350), operation='MULTIPLY'); link(nt, major.outputs[0], c2.inputs[0]); c2.inputs[1].default_value = 0.95
-    cs = node(nt, 'ShaderNodeMath', (2350, -1250), operation='ADD'); link(nt, c1.outputs[0], cs.inputs[0]); link(nt, c2.outputs[0], cs.inputs[1])
+    cs0 = node(nt, 'ShaderNodeMath', (2350, -1250), operation='ADD'); link(nt, c1.outputs[0], cs0.inputs[0]); link(nt, c2.outputs[0], cs0.inputs[1])
+    cs1 = node(nt, 'ShaderNodeMath', (2450, -1250), operation='MULTIPLY'); link(nt, cs0.outputs[0], cs1.inputs[0]); link(nt, shim.outputs[0], cs1.inputs[1])
+    cs = node(nt, 'ShaderNodeMath', (2550, -1250), operation='MULTIPLY'); link(nt, cs1.outputs[0], cs.inputs[0]); link(nt, spot.outputs[0], cs.inputs[1])
     lc = node(nt, 'ShaderNodeMapRange', (2200, -1600)); lc.inputs['From Min'].default_value = 5; lc.inputs['From Max'].default_value = 70; lc.interpolation_type = 'SMOOTHSTEP'
     link(nt, hu.outputs[0], lc.inputs['Value'])
     lcol = node(nt, 'ShaderNodeMix', (2400, -1600), data_type='RGBA'); link(nt, lc.outputs['Result'], lcol.inputs['Factor'])
-    lcol.inputs['A'].default_value = (*lin((0.20, 0.30, 0.95)), 1); lcol.inputs['B'].default_value = (*lin((0.56, 0.40, 1.0)), 1)
+    # the app's ShaderMaterial values are linear (the post-processing pass converts to sRGB), so they go in as they are
+    lcol.inputs['A'].default_value = (0.20, 0.30, 0.95, 1); lcol.inputs['B'].default_value = (0.56, 0.40, 1.0, 1)
     lmul = node(nt, 'ShaderNodeMix', (2600, -1400), data_type='RGBA', blend_type='MULTIPLY'); lmul.inputs['Factor'].default_value = 1
     link(nt, lcol.outputs['Result'], lmul.inputs['A'])
-    csr = node(nt, 'ShaderNodeCombineXYZ', (2450, -1250)); link(nt, cs.outputs[0], csr.inputs[0]); link(nt, cs.outputs[0], csr.inputs[1]); link(nt, cs.outputs[0], csr.inputs[2])
+    csr = node(nt, 'ShaderNodeCombineXYZ', (2650, -1250)); link(nt, cs.outputs[0], csr.inputs[0]); link(nt, cs.outputs[0], csr.inputs[1]); link(nt, cs.outputs[0], csr.inputs[2])
     link(nt, csr.outputs[0], lmul.inputs['B'])
-    base = node(nt, 'ShaderNodeMix', (2800, -1300), data_type='RGBA', blend_type='ADD'); base.inputs['Factor'].default_value = 1
-    base.inputs['A'].default_value = (*lin((0.017, 0.030, 0.068)), 1); link(nt, lmul.outputs['Result'], base.inputs['B'])
+    # grid every 10 app units: max(lineAA(x/10, .8), lineAA(y/10, .8)) * 0.10 * spot, colour (0.3, 0.45, 1)
+    def gline(comp, x):
+        d0 = node(nt, 'ShaderNodeMath', (x, -3000), operation='DIVIDE'); link(nt, sep.outputs[comp], d0.inputs[0]); d0.inputs[1].default_value = 10 * U
+        s0 = node(nt, 'ShaderNodeMath', (x + 150, -3000), operation='SUBTRACT'); link(nt, d0.outputs[0], s0.inputs[0]); s0.inputs[1].default_value = 0.5
+        fr = node(nt, 'ShaderNodeMath', (x + 300, -3000), operation='FRACT'); link(nt, s0.outputs[0], fr.inputs[0])
+        s1 = node(nt, 'ShaderNodeMath', (x + 450, -3000), operation='SUBTRACT'); link(nt, fr.outputs[0], s1.inputs[0]); s1.inputs[1].default_value = 0.5
+        ab = node(nt, 'ShaderNodeMath', (x + 600, -3000), operation='ABSOLUTE'); link(nt, s1.outputs[0], ab.inputs[0])
+        wd = node(nt, 'ShaderNodeMath', (x + 600, -3200), operation='MULTIPLY'); link(nt, mpp.outputs[0], wd.inputs[0]); wd.inputs[1].default_value = 0.8 / 10
+        q = node(nt, 'ShaderNodeMath', (x + 750, -3000), operation='DIVIDE'); link(nt, ab.outputs[0], q.inputs[0]); link(nt, wd.outputs[0], q.inputs[1])
+        cl = node(nt, 'ShaderNodeMath', (x + 900, -3000), operation='MINIMUM'); link(nt, q.outputs[0], cl.inputs[0]); cl.inputs[1].default_value = 1
+        inv = node(nt, 'ShaderNodeMath', (x + 1050, -3000), operation='SUBTRACT'); inv.inputs[0].default_value = 1; link(nt, cl.outputs[0], inv.inputs[1])
+        return inv
+    gx = gline('X', 800); gy = gline('Y', 800 + 1300)
+    gm = node(nt, 'ShaderNodeMath', (3400, -3000), operation='MAXIMUM'); link(nt, gx.outputs[0], gm.inputs[0]); link(nt, gy.outputs[0], gm.inputs[1])
+    gs = node(nt, 'ShaderNodeMath', (3550, -3000), operation='MULTIPLY'); link(nt, gm.outputs[0], gs.inputs[0]); link(nt, spot.outputs[0], gs.inputs[1])
+    gs2 = node(nt, 'ShaderNodeMath', (3700, -3000), operation='MULTIPLY'); link(nt, gs.outputs[0], gs2.inputs[0]); gs2.inputs[1].default_value = 0.10
+    gcol = node(nt, 'ShaderNodeMix', (3850, -3000), data_type='RGBA', blend_type='MULTIPLY'); gcol.inputs['Factor'].default_value = 1; gcol.inputs['A'].default_value = (0.3, 0.45, 1.0, 1)
+    gcr = node(nt, 'ShaderNodeCombineXYZ', (3700, -3200)); link(nt, gs2.outputs[0], gcr.inputs[0]); link(nt, gs2.outputs[0], gcr.inputs[1]); link(nt, gs2.outputs[0], gcr.inputs[2]); link(nt, gcr.outputs[0], gcol.inputs['B'])
+    # base = (0.012, 0.022, 0.05) + (0.01, 0.015, 0.04) * smoothstep(0, 50, h)
+    bh = node(nt, 'ShaderNodeMapRange', (2600, -1800)); bh.inputs['From Min'].default_value = 0; bh.inputs['From Max'].default_value = 50; bh.interpolation_type = 'SMOOTHSTEP'; link(nt, hu.outputs[0], bh.inputs['Value'])
+    bcol = node(nt, 'ShaderNodeMix', (2800, -1800), data_type='RGBA'); link(nt, bh.outputs['Result'], bcol.inputs['Factor']); bcol.inputs['A'].default_value = (0.012, 0.022, 0.05, 1); bcol.inputs['B'].default_value = (0.022, 0.037, 0.09, 1)
+    base0 = node(nt, 'ShaderNodeMix', (2900, -1500), data_type='RGBA', blend_type='ADD'); base0.inputs['Factor'].default_value = 1
+    link(nt, bcol.outputs['Result'], base0.inputs['A']); link(nt, lmul.outputs['Result'], base0.inputs['B'])
+    base = node(nt, 'ShaderNodeMix', (3000, -1500), data_type='RGBA', blend_type='ADD'); base.inputs['Factor'].default_value = 1
+    link(nt, base0.outputs['Result'], base.inputs['A']); link(nt, gcol.outputs['Result'], base.inputs['B'])
     mapem = node(nt, 'ShaderNodeEmission', (3000, -1300)); link(nt, base.outputs['Result'], mapem.inputs['Color']); mapem.inputs['Strength'].default_value = 1.0
     mapness = node(nt, 'ShaderNodeValue', (1000, 600)); mapness.name = 'mapness'; mapness.outputs[0].default_value = 0.0
     mix = node(nt, 'ShaderNodeMixShader', (1300, 0)); link(nt, mapness.outputs[0], mix.inputs['Fac']); link(nt, real.outputs[0], mix.inputs[1]); link(nt, mapem.outputs[0], mix.inputs[2])

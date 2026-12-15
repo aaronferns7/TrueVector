@@ -78,6 +78,9 @@ CAM12 = [  # t, cam(f,l,u), target(f,l,u), lens
 ]
 RISE0, RISE1 = 96.5, 103.6     # final rise to the webapp's top view (170 app units above the aircraft)
 APP_TOP_H = 170 * W.U
+def status_col(ts):
+    st_ = D.data()['R'][int(ts)]['status']
+    return W.lin((1.0, 0.239, 0.431)) if st_ == 'SPOOF DETECTED' else W.lin((1.0, 0.69, 0.125)) if st_ == 'DEGRADED' else CYAN
 APP_FOV = math.radians(42)
 
 class Scene:
@@ -228,6 +231,9 @@ class Scene:
         s.lens.hide_render = True
         if s.part == '12': s.apply12(t)
         else: s.apply5(t)
+        nt = s.tmat.node_tree; nt.nodes['utime'].outputs[0].default_value = t
+        ts_ = s.ts0 + (t if s.part == '12' else t - st(16)); x_, y_ = D.pos(ts_, 'ours'); pp = nt.nodes['planepos']
+        pp.inputs[0].default_value = x_ * W.U; pp.inputs[1].default_value = y_ * W.U
 
     def apply12(s, t):
         ts = s.ts0 + t; p, r = W.jet_pose(ts); s.jet.location = p; s.jet.rotation_euler = r
@@ -426,9 +432,10 @@ class Scene:
             k = W.ease_out_expo((t - 91.0) / 2.0); u = sm(98.0, 103.0, t)
             rad = lerp(30, ring_r_app, u) * k
             s.fring.hide_render = rad < 0.1
-            if not s.fring.hide_render: fx.place_path(s.fring, fx.circle_pts(jet + Vector((0, 0, 0.5)), rad, 129), width_scale=1.4)
-            fx.set_props(s.fring, col=CYAN, strength=6, reach=1, length=1)
-            s.halo.hide_render = u < 0.01; s.halo.location = jet + Vector((0, 0, 0.3)); hr = ring_r_app * 1.9 * max(u, 0.01); s.halo.scale = (hr, hr, 1); s.halo['str'] = 0.35 * u
+            if not s.fring.hide_render: fx.place_path(s.fring, fx.circle_pts(jet + Vector((0, 0, 0.5)), rad, 129), width_scale=lerp(1.4, 1.0, sm(100.5, 103.0, t)))
+            kc = sm(100.5, 103.0, t)   # the ring takes the app's status colour as it becomes the app's ring
+            fx.set_props(s.fring, col=tuple(vlerp(CYAN, status_col(ts), kc)), strength=6, reach=1, length=1, vis=lerp(1.0, 0.5, kc))
+            s.halo.hide_render = u < 0.01; s.halo.location = jet + Vector((0, 0, 0.3)); hr = ring_r_app * 1.9 * max(u, 0.01); s.halo.scale = (hr, hr, 1); s.halo['str'] = 0.12 * u
         # ---------- rise to the map ----------
         if t > 97.0:
             u = sm(RISE0, RISE1, t)
@@ -448,7 +455,7 @@ class Scene:
             pts = []
             for j in range(120):
                 tt = ts - 400 + 400 * j / 119; xx, yy = D.pos(tt, 'ours'); pts.append(Vector((xx * W.U, yy * W.U, D.alt(tt) * W.U)))
-            fx.place_path(s.ours_trk, pts, width_scale=1.6); s.ours_trk.hide_render = u < 0.05
+            fx.place_path(s.ours_trk, pts, width_scale=1.25); s.ours_trk.hide_render = u < 0.05
             fx.set_props(s.ours_trk, col=CYAN, strength=6, reach=1, length=1)
             s.jet.location = s.jet.location.lerp(ap, u)
 
@@ -492,12 +499,12 @@ class Scene:
         rr = 1 - sm(D0 + 0.3, D0 + 2.6, t)
         ring_r_app = D.data()['R'][int(ts)]['radiusM'] / 10 * W.U
         if rr > 0.001:
-            s.fring.hide_render = False; fx.place_path(s.fring, fx.circle_pts(s.jet.location + Vector((0, 0, 0.5)), ring_r_app * rr, 129), width_scale=1.4); fx.set_props(s.fring, col=CYAN, strength=6, reach=1, length=1)
-            s.halo.hide_render = False; s.halo.location = s.jet.location; hr = ring_r_app * 1.9 * rr; s.halo.scale = (hr, hr, 1); s.halo['str'] = 0.35
+            s.fring.hide_render = False; fx.place_path(s.fring, fx.circle_pts(s.jet.location + Vector((0, 0, 0.5)), ring_r_app * rr, 129), width_scale=1.0); fx.set_props(s.fring, col=status_col(ts), strength=6, reach=1, length=1, vis=0.5)
+            s.halo.hide_render = False; s.halo.location = s.jet.location; hr = ring_r_app * 1.9 * rr; s.halo.scale = (hr, hr, 1); s.halo['str'] = 0.12
         tr = 1 - sm(D0 + 0.5, D0 + 3.4, t)
         if tr > 0.001:
             pts = [Vector((D.pos(ts - 400 * (1 - j / 119) * tr, 'ours')[0] * W.U, D.pos(ts - 400 * (1 - j / 119) * tr, 'ours')[1] * W.U, D.alt(ts) * W.U)) for j in range(120)]
-            fx.place_path(s.ours_trk, pts, width_scale=1.6); s.ours_trk.hide_render = False; fx.set_props(s.ours_trk, col=CYAN, strength=6, reach=1, length=1)
+            fx.place_path(s.ours_trk, pts, width_scale=1.25); s.ours_trk.hide_render = False; fx.set_props(s.ours_trk, col=CYAN, strength=6, reach=1, length=1)
         # five faint reference lines trailing the aircraft
         cols5 = [CYAN, BLUE, VIOLET, GREEN, AMBER]
         if t > D0 + 4.0:
