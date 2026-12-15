@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 const Landing = lazy(() => import('./landing/Landing'))
 const NavView = lazy(() => import('./nav/NavView'))
 
-const route = () => (window.location.hash.startsWith('#/fly') ? 'fly' : 'home')
+const route = () => (window.location.hash === '#fly' ? 'fly' : 'home')
 
 export default function App() {
   const [r, setR] = useState(route)

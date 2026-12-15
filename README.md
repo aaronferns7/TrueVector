@@ -7,7 +7,7 @@ Web prototype for an adaptive-trust navigation system. It fuses GPS, INS, magnet
 The app has two parts:
 
 - **Landing page** (`/`): the product story, with a scroll-driven cockpit in the hero and a pinned "one flight" section that replays the demo scenario as you scroll.
-- **Navigation view** (`/#/fly`): a full-screen 3D contour terrain map with the aircraft, its confidence ring and track, and floating panels for sensor trust, navigation status, alerts, active mode, the source chain and trust over time.
+- **Navigation view** (`/#fly`): a full-screen 3D contour terrain map with the aircraft, its confidence ring and track, and floating panels for sensor trust, navigation status, alerts, active mode, the source chain and trust over time.
 
 ## Run it
 

@@ -140,7 +140,7 @@ export default function Landing() {
           <a href="#problem" onClick={(e) => { e.preventDefault(); document.getElementById('problem')?.scrollIntoView({ behavior: 'smooth' }) }}>Problem</a>
           <a href="#how" onClick={(e) => { e.preventDefault(); document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' }) }}>How it works</a>
           <a href="#story" onClick={(e) => { e.preventDefault(); document.getElementById('story')?.scrollIntoView({ behavior: 'smooth' }) }}>Flight story</a>
-          <a href="#/fly" className="btn btn-sm">Launch flight demo</a>
+          <a href="#fly" className="btn btn-sm">Launch flight demo</a>
         </nav>
       </header>
 
@@ -155,7 +155,7 @@ export default function Landing() {
               Adaptive-trust navigation that fuses magnetic, visual and terrain fixes, catches spoofing, and tells the pilot exactly how sure it is.
             </p>
             <div className="cta-row">
-              <a href="#/fly" className="btn">Launch flight demo</a>
+              <a href="#fly" className="btn">Launch flight demo</a>
               <a href="#problem" className="btn btn-ghost" onClick={(e) => { e.preventDefault(); document.getElementById('problem')?.scrollIntoView({ behavior: 'smooth' }) }}>How it works</a>
             </div>
           </div>
@@ -286,7 +286,7 @@ export default function Landing() {
           <Mark size={84} />
           <h2>See it fly.</h2>
           <p>Watch TrueVector catch a spoof on a replayed flight, and explore the terrain yourself.</p>
-          <a href="#/fly" className="btn btn-lg">Launch flight demo</a>
+          <a href="#fly" className="btn btn-lg">Launch flight demo</a>
         </div>
       </section>
       <footer className="foot">
