@@ -477,17 +477,24 @@ export default function NavView({ onExit }: { onExit: () => void }) {
         </>
       ) : (
         <>
-          <div className="col-left">
+          {/* Each side is one stack between the top bar and the replay bar, so panels can never overlap. */}
+          <div className="stack stack-left">
             {tab === 'sensors' ? <SensorsDetail /> : <SensorTrust />}
+            {tab !== 'sensors' && (
+              <>
+                <div className="stack-gap" />
+                <ActiveMode />
+              </>
+            )}
           </div>
-          <div className="col-right">
+          <div className="stack stack-right">
             <NavStatus />
             <AlertPanel />
+            <div className="stack-gap" />
+            {tab === 'compare' ? <CompareChart /> : <TrustOverTime />}
           </div>
           <MapControls />
-          {tab !== 'sensors' && <div className="bottom-left"><ActiveMode /></div>}
           <div className="bottom-center"><SourceChain /></div>
-          <div className="bottom-right">{tab === 'compare' ? <CompareChart /> : <TrustOverTime />}</div>
         </>
       )}
       <ReplayBar />

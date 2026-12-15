@@ -32,11 +32,16 @@ section.glass.is-lit { opacity: 1; border-color: color-mix(in srgb, var(--sev, v
 .badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: blink 2s infinite; }
 @keyframes blink { 50% { opacity: .35; } }
 
-.col-left { position: absolute; left: 26px; top: 92px; width: 330px; z-index: 3; }
-.col-right { position: absolute; right: 26px; top: 92px; width: 340px; display: flex; flex-direction: column; gap: 16px; z-index: 3; }
-.bottom-left { position: absolute; left: 26px; bottom: 96px; width: 330px; z-index: 3; }
-.bottom-right { position: absolute; right: 26px; bottom: 96px; z-index: 3; }
-.bottom-center { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; z-index: 3; }
+/* Side stacks: everything on a side lives in one column between the top bar and the replay bar. */
+.navview { --side: clamp(280px, 21vw, 340px); --top: 88px; --bottom: 94px; --gap: 14px; }
+.stack { position: absolute; top: var(--top); bottom: var(--bottom); width: var(--side); display: flex; flex-direction: column; gap: var(--gap); z-index: 3; pointer-events: none; }
+.stack > * { pointer-events: auto; flex: none; }
+.stack-left { left: 24px; }
+.stack-right { right: 24px; }
+.stack-gap { flex: 1 1 0; min-height: 0; pointer-events: none !important; }
+/* the chart at the bottom of the right stack is the panel that gives way when space runs out */
+.stack-right > .p-tot, .stack-right > .p-compare { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.bottom-center { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; z-index: 2; }
 
 /* sensor trust */
 .trust-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
@@ -49,7 +54,7 @@ section.glass.is-lit { opacity: 1; border-color: color-mix(in srgb, var(--sev, v
 .bar i { display: block; height: 100%; border-radius: 4px; background: var(--sev); box-shadow: 0 0 12px color-mix(in srgb, var(--sev) 60%, transparent); transition: width .5s var(--ease-out), background .5s; }
 .bar.thin { height: 5px; }
 
-.p-sensors { max-height: calc(100vh - 196px); overflow: auto; }
+.p-sensors { flex: 0 1 auto !important; min-height: 0; overflow: auto; }
 .sensor-detail { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 16px; }
 .sd-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .sd-head .trust-ico { width: 32px; height: 32px; }
@@ -104,10 +109,8 @@ section.glass.is-lit { opacity: 1; border-color: color-mix(in srgb, var(--sev, v
 .chain-sub { font-size: 12px; color: var(--sev); margin-top: -6px; }
 
 /* sparkline */
-.p-tot { width: 400px; }
-.p-compare { width: 460px; }
-.spark { width: 100%; height: 96px; display: block; }
-.spark.tall { height: 150px; }
+.spark { width: 100%; height: 88px; display: block; flex: 0 1 auto; min-height: 36px; }
+.spark.tall { height: 130px; }
 .spark path { fill: none; stroke-width: 1.8; vector-effect: non-scaling-stroke; }
 .spark .gridline { stroke: rgba(255,255,255,.06); vector-effect: non-scaling-stroke; }
 .spark .evline { stroke: rgba(255,255,255,.12); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
@@ -120,7 +123,7 @@ section.glass.is-lit { opacity: 1; border-color: color-mix(in srgb, var(--sev, v
 .p-compare .muted { margin: 8px 0 0; }
 
 /* map controls */
-.map-ctrl { position: absolute; right: 386px; top: 92px; display: flex; flex-direction: column; gap: 12px; z-index: 3; align-items: flex-end; }
+.map-ctrl { position: absolute; right: calc(var(--side) + 24px + 14px); top: var(--top); display: flex; flex-direction: column; gap: 12px; z-index: 3; align-items: flex-end; }
 .ctrl-stack { display: flex; flex-direction: column; padding: 4px; border-radius: 16px; }
 .ctrl { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; color: var(--text-2); }
 .ctrl:hover { background: rgba(255,255,255,.06); color: var(--text); }
@@ -151,13 +154,48 @@ section.glass.is-lit { opacity: 1; border-color: color-mix(in srgb, var(--sev, v
 
 /* focus mode */
 .focus-status { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); z-index: 3; }
-.focus-ring { position: absolute; right: 26px; bottom: 96px; z-index: 3; }
+.focus-ring { position: absolute; right: 24px; bottom: var(--bottom); z-index: 3; }
 .trust-ring { display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 12px; }
 .ring-seg { stroke: var(--sev); filter: drop-shadow(0 0 4px var(--sev)); transition: stroke-dasharray .5s; }
 
-@media (max-width: 1180px) {
+/* shorter screens: tighten everything so the map keeps the middle */
+@media (max-height: 900px) {
+  .navview { --top: 80px; --bottom: 88px; --gap: 10px; }
+  section.glass { padding: 14px 16px; }
+  .glass__head { margin-bottom: 10px; font-size: 12px; }
+  .trust-list { gap: 9px; }
+  .trust-list li { grid-template-columns: 32px 1fr auto; row-gap: 5px; }
+  .trust-list .trust-ico { width: 32px; height: 32px; }
+  .trust-name, .trust-val { font-size: 15px; }
+  .p-status .status-word { font-size: 25px; gap: 10px; }
+  .status-ico { width: 38px; height: 38px; }
+  .status-rows { margin-top: 10px; }
+  .status-row { padding-top: 9px; gap: 10px; }
+  .status-row .trust-ico { width: 32px; height: 32px; }
+  .value { font-size: 18px; }
+  .label { font-size: 13px; }
+  .alert-title { font-size: 17px; }
+  .alert-detail { font-size: 14px; }
+  .mode-name { font-size: 21px; }
+  .chip { margin-top: 8px; }
+  .p-mode { padding: 14px 16px; }
+  .legend { margin-top: 6px; }
+  .chain-node { width: 88px; }
+  .chain-dot { width: 42px; height: 42px; }
+  .chain-node.is-primary .chain-dot { width: 46px; height: 46px; }
+  .chain-label { font-size: 13px; }
+  .bottom-center { bottom: 94px; }
+}
+@media (max-height: 760px) {
+  .status-rows { display: none; }
+  .legend { display: none; }
+  .p-compare .muted { display: none; }
+}
+/* narrower screens: the source chain would collide with the side stacks */
+@media (max-width: 1280px) {
   .bottom-center { display: none; }
-  .map-ctrl { right: 26px; top: auto; bottom: 330px; }
-  .col-left, .bottom-left { width: 290px; }
-  .p-tot { width: 320px; }
+}
+@media (max-width: 1000px) {
+  .stack-left { display: none; }
+  .map-ctrl { right: auto; left: 24px; }
 }
