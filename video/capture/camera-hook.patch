@@ -1,0 +1,26 @@
+diff --git a/src/nav/Scene.tsx b/src/nav/Scene.tsx
+index 6d396cf..97379e6 100644
+--- a/src/nav/Scene.tsx
++++ b/src/nav/Scene.tsx
+@@ -391,6 +391,21 @@ function CameraRig() {
+     if (!c) return
+     const s = nav.get()
+     const P = aircraftPos(s.t)
++    // CAPTURE-ONLY: film harness drives the camera directly
++    const W = window as any
++    W.__cap = { aircraft: (t: number) => aircraftPos(t).toArray(), heading: (t: number) => stepAt(t).heading, camera }
++    if (W.__capCam) {
++      const q = W.__capCam
++      c.enabled = false
++      c.target.set(q.tgt[0], q.tgt[1], q.tgt[2])
++      camera.position.set(q.pos[0], q.pos[1], q.pos[2])
++      camera.up.set(...((q.up || [0, 1, 0]) as [number, number, number]))
++      camera.lookAt(c.target)
++      ;(camera as THREE.PerspectiveCamera).fov = q.fov || 42
++      ;(camera as THREE.PerspectiveCamera).updateProjectionMatrix()
++      prevP.current.copy(P)
++      return
++    } else c.enabled = true
+ 
+     if (s.follow && !wasFollow.current) recentering.current = 0 // just switched back on
+     wasFollow.current = s.follow
