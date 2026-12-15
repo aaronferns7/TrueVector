@@ -1,0 +1,54 @@
+@import '@fontsource/space-grotesk/400.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+:root {
+  --bg: #05080f;
+  --bg-2: #08101e;
+  --glass: rgba(11, 18, 32, 0.72);
+  --glass-strong: rgba(11, 18, 32, 0.88);
+  --edge: rgba(34, 229, 255, 0.22);
+  --cyan: #22e5ff;
+  --ok: #3dff9a;
+  --caution: #ffb020;
+  --alert: #ff3d6e;
+  --violet: #8b6cff;
+  --blue: #5b7cff;
+  --text: #eef3fb;
+  --text-2: #b9c3d6;
+  --text-3: #7d8aa3;
+  --head: 'Space Grotesk', system-ui, sans-serif;
+  --body: 'Inter', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+body { font-family: var(--body); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 8px; }
+kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border-radius: 5px; border: 1px solid rgba(255,255,255,.16); color: var(--text-3); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-3); }
+.small { font-size: 13px; line-height: 1.45; }
+.dim { color: var(--text-3); }
+.caps { text-transform: uppercase; letter-spacing: .12em; }
+
+/* state colours: used only for state */
+.sev-ok { --sev: var(--ok); }
+.sev-caution { --sev: var(--caution); }
+.sev-alert { --sev: var(--alert); }
+.sev-text-ok { color: var(--ok); }
+.sev-text-caution { color: var(--caution); }
+.sev-text-alert { color: var(--alert); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
