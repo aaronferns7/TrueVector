@@ -17,7 +17,18 @@ npm run dev      # http://localhost:5173
 npm run build    # static site in dist/
 ```
 
-The build uses relative paths and hash routing, so `dist/` can be hosted anywhere static (GitHub Pages, Vercel, Netlify).
+The build uses relative paths and hash routing, so `dist/` can be hosted anywhere static.
+
+## Deploy (Vercel)
+
+`vercel.json` pins the settings (Vite, `npm run build`, output `dist`). Import this repo in Vercel once; after that every push to `main` deploys to production, and every other branch or pull request gets its own preview link.
+
+## Working on it as a team
+
+1. Get added as a collaborator on the GitHub repo (write access).
+2. Create a branch, make changes, run `npm run dev` to check them.
+3. Push the branch and open a pull request: Vercel posts a preview link on it.
+4. Merge to `main` to update the live site.
 
 ## Navigation view controls
 
