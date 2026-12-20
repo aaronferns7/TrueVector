@@ -494,6 +494,11 @@ function CompareTracks() {
 // ---------------- Take control: live flight ----------------
 const ZONE_COL: Record<Zone['kind'], string> = { jam: '#FFB020', spoof: '#FF3D6E', cloud: '#C9D3E6', flat: '#8B6CFF' }
 
+// Zone labels fade out as they reach the top bar (76px tall), so they never show through it.
+const TAG_HIDE_Y = 84
+const TAG_FADE_PX = 40
+const tagPos = new THREE.Vector3()
+
 function ZoneMarker({ z }: { z: Zone }) {
   // ring at the height the aircraft flies at over this zone, plus a faint column down to the ground
   const top = useMemo(() => {
@@ -510,6 +515,17 @@ function ZoneMarker({ z }: { z: Zone }) {
     return pts
   }, [z])
   const col = ZONE_COL[z.kind]
+  const tagRef = useRef<HTMLDivElement>(null)
+  useFrame(({ camera, size }) => {
+    const el = tagRef.current
+    if (!el) return
+    tagPos.set(z.c.x, top + 8, -z.c.y).project(camera)
+    const y = ((1 - tagPos.y) / 2) * size.height
+    const o = Math.min(1, Math.max(0, (y - TAG_HIDE_Y) / TAG_FADE_PX))
+    const v = o.toFixed(2)
+    if (el.style.opacity !== v) el.style.opacity = v
+    el.style.visibility = o === 0 ? 'hidden' : 'visible'
+  })
   return (
     <group position={[z.c.x, 0, -z.c.y]}>
       {z.kind !== 'flat' && (
@@ -522,7 +538,7 @@ function ZoneMarker({ z }: { z: Zone }) {
         <Line points={ring} color={col} lineWidth={1.6} transparent opacity={0.8} dashed={z.kind === 'flat'} dashSize={6} gapSize={4} />
       </group>
       <Html position={[0, top + 8, 0]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}>
-        <div className={`map-tag zone-tag zone-${z.kind}`}>{z.label}</div>
+        <div ref={tagRef} className={`map-tag zone-tag zone-${z.kind}`}>{z.label}</div>
       </Html>
     </group>
   )
