@@ -55,6 +55,7 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     layers: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
     back: <path d="M15 5l-7 7 7 7" />,
     chevron: <path d="M9 5l7 7-7 7" />,
+    plane: <path d="M12 3c.9 0 1.5.8 1.5 1.8V10l7 4v2l-7-2.2V18l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4.2L3.5 16v-2l7-4V4.8C10.5 3.8 11.1 3 12 3z" />,
     moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
   }
   return (

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Line, OrbitControls } from '@react-three/drei'
+import { Html, Line, OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
@@ -8,6 +8,7 @@ import { REPLAY, T, lerpPos, stepAt, UNIT_M } from '../data/scenario'
 import { FLIGHT_AGL, TERRAIN_SIZE, heightAt } from './terrain'
 import { nav, useNav } from './store'
 import { camApi } from './camApi'
+import { manual, ZONES, type Zone } from './manual'
 
 const BG = '#05080F'
 const CYAN = new THREE.Color('#22E5FF')
@@ -28,6 +29,15 @@ const altAt = (t: number) => {
 }
 // world: x -> x, sim y (north) -> -z
 const toV3 = (p: { x: number; y: number }, h: number) => new THREE.Vector3(p.x, h, -p.y)
+
+// Where the aircraft is: the replay, or the live flight when the user has taken control.
+const planePos = (t: number) => (manual.isOn() ? toV3(manual.pos(), manual.alt()) : toV3(lerpPos(t, 'ours'), altAt(t)))
+const planeHeading = (t: number) => {
+  if (manual.isOn()) return manual.heading()
+  const s = stepAt(t), s2 = stepAt(t + 1)
+  return s.heading + (s2.heading - s.heading) * (t - Math.floor(t))
+}
+const stepNow = (t: number) => (manual.isOn() ? manual.step() : stepAt(t))
 
 // Where the flat magnetic region sits on the map
 const FLAT_CENTER = stepAt((T.flat + T.flatEnd) / 2).truth
@@ -120,11 +130,12 @@ function Terrain() {
   )
   useFrame((st) => {
     const t = nav.get().t
-    const p = lerpPos(t, 'ours')
-    mat.uniforms.uPlane.value.set(p.x, 0, -p.y)
+    const p = planePos(t)
+    mat.uniforms.uPlane.value.set(p.x, 0, p.z)
     mat.uniforms.uTime.value = st.clock.elapsedTime
     // the flat region shows up as the aircraft approaches it, and stays visible afterwards
-    mat.uniforms.uFlatK.value = Math.min(1, Math.max(0, (t - (T.flat - 200)) / 200))
+    // (when flying manually it is one of the zones, so it is always shown)
+    mat.uniforms.uFlatK.value = manual.isOn() ? 1 : Math.min(1, Math.max(0, (t - (T.flat - 200)) / 200))
   })
   return <mesh geometry={geo} material={mat} />
 }
@@ -195,18 +206,29 @@ function SpoofLabel() {
     const el = document.getElementById('spoof-tag')
     if (!el) return
     const t = nav.get().t
-    const s = stepAt(t)
-    const active = t >= T.spoof + 8 && t < T.spoofEnd + 20 && !!s.gps
-    if (!active || !s.gps) {
+    let gps: { x: number; y: number } | null
+    let h: number
+    let off: number
+    if (manual.isOn()) {
+      gps = manual.gps()
+      h = manual.alt()
+      off = manual.gpsOffM()
+      if (off < 60) gps = null
+    } else {
+      const s = stepAt(t)
+      gps = t >= T.spoof + 8 && t < T.spoofEnd + 20 ? s.gps : null
+      h = altAt(t)
+      off = gps ? Math.hypot(gps.x - s.truth.x, gps.y - s.truth.y) * UNIT_M : 0
+    }
+    if (!gps) {
       el.style.opacity = '0'
       return
     }
-    v.copy(toV3(s.gps, altAt(t))).project(camera)
+    v.copy(toV3(gps, h)).project(camera)
     const x = (v.x * 0.5 + 0.5) * size.width
     const y = (-v.y * 0.5 + 0.5) * size.height
     el.style.opacity = v.z < 1 ? '1' : '0'
     el.style.transform = `translate(${x + 16}px, ${y - 34}px)`
-    const off = Math.hypot(s.gps.x - s.truth.x, s.gps.y - s.truth.y) * UNIT_M
     el.textContent = `Fake GPS · ${off >= 1000 ? (off / 1000).toFixed(1) + ' km' : Math.round(off) + ' m'} off`
   })
   return null
@@ -240,16 +262,14 @@ function Aircraft() {
   const radiusNow = useRef(4)
   useFrame((st, dt) => {
     const t = nav.get().t
-    const p = lerpPos(t, 'ours')
-    const s = stepAt(t)
-    const h = altAt(t)
-    const v = toV3(p, h)
+    const s = stepNow(t)
+    const v = planePos(t)
+    const h = v.y
+    const p = { x: v.x, y: -v.z }
     if (g.current) {
       g.current.position.copy(v)
       // heading: 0 = north (-z). Smooth between samples
-      const s2 = stepAt(t + 1)
-      const hd = s.heading + (s2.heading - s.heading) * (t - Math.floor(t))
-      g.current.rotation.set(0, -hd, 0)
+      g.current.rotation.set(0, -planeHeading(t), 0)
     }
     // confidence ring: radius exaggerated x10 so it reads at map scale
     const target = s.radiusM / 10
@@ -328,13 +348,13 @@ function CameraRig() {
   const viewNonce = useNav((s) => s.viewNonce)
   const view = useNav((s) => s.view)
 
-  const aircraftPos = (t: number) => toV3(lerpPos(t, 'ours'), altAt(t))
+  const aircraftPos = planePos
 
   // initial placement
   useEffect(() => {
     const t = nav.get().t
     const p = aircraftPos(t)
-    camera.position.copy(p.clone().add(PRESET_OFFSET.chase(stepAt(t).heading)))
+    camera.position.copy(p.clone().add(PRESET_OFFSET.chase(planeHeading(t))))
     prevP.current.copy(p)
     controls.current?.target.copy(p)
   }, [camera])
@@ -344,7 +364,7 @@ function CameraRig() {
     if (!viewNonce || !controls.current) return
     const t = nav.get().t
     const from = camera.position.clone().sub(controls.current.target)
-    const to = PRESET_OFFSET[view](stepAt(t).heading)
+    const to = PRESET_OFFSET[view](planeHeading(t))
     blend.current = { from, to, k: 0 }
   }, [viewNonce])
 
@@ -428,7 +448,7 @@ function CameraRig() {
     } else if (s.view === 'chase' && !interacting.current && performance.now() - lastInteract.current > 6000) {
       // slowly swing behind the aircraft
       const off = camera.position.clone().sub(c.target)
-      const want = PRESET_OFFSET.chase(stepAt(s.t).heading).setLength(off.length())
+      const want = PRESET_OFFSET.chase(planeHeading(s.t)).setLength(off.length())
       want.y = off.y
       off.lerp(want, Math.min(1, dt * 0.4))
       camera.position.copy(c.target).add(off)
@@ -471,7 +491,95 @@ function CompareTracks() {
   )
 }
 
+// ---------------- Take control: live flight ----------------
+const ZONE_COL: Record<Zone['kind'], string> = { jam: '#FFB020', spoof: '#FF3D6E', cloud: '#C9D3E6', flat: '#8B6CFF' }
+
+function ZoneMarker({ z }: { z: Zone }) {
+  // ring at the height the aircraft flies at over this zone, plus a faint column down to the ground
+  const top = useMemo(() => {
+    let m = 0
+    for (let a = 0; a < 16; a++) for (const k of [0, 0.5, 1]) m = Math.max(m, heightAt(z.c.x + Math.cos(a) * z.r * k, z.c.y + Math.sin(a) * z.r * k))
+    return m + FLIGHT_AGL
+  }, [z])
+  const ring = useMemo(() => {
+    const pts: [number, number, number][] = []
+    for (let i = 0; i <= 96; i++) {
+      const a = (i / 96) * Math.PI * 2
+      pts.push([Math.cos(a) * z.r, 0, Math.sin(a) * z.r])
+    }
+    return pts
+  }, [z])
+  const col = ZONE_COL[z.kind]
+  return (
+    <group position={[z.c.x, 0, -z.c.y]}>
+      {z.kind !== 'flat' && (
+        <mesh position={[0, top / 2, 0]}>
+          <cylinderGeometry args={[z.r, z.r, top, 64, 1, true]} />
+          <meshBasicMaterial color={col} transparent opacity={z.kind === 'cloud' ? 0.1 : 0.07} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      )}
+      <group position={[0, top, 0]}>
+        <Line points={ring} color={col} lineWidth={1.6} transparent opacity={0.8} dashed={z.kind === 'flat'} dashSize={6} gapSize={4} />
+      </group>
+      <Html position={[0, top + 8, 0]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}>
+        <div className={`map-tag zone-tag zone-${z.kind}`}>{z.label}</div>
+      </Html>
+    </group>
+  )
+}
+
+function Zones() {
+  return (
+    <>
+      {ZONES.map((z) => (
+        <ZoneMarker key={z.id} z={z} />
+      ))}
+    </>
+  )
+}
+
+/** The path flown since taking control. */
+function ManualTrail() {
+  // rebuilt a few times a second as the trail grows
+  const tick = useNav((s) => Math.floor(s.mt / 2))
+  const pts = useMemo(() => {
+    const tr = manual.isOn() ? manual.trail() : []
+    const out: [number, number, number][] = tr.map((p) => [p.x, p.h, -p.y])
+    while (out.length < 2) out.push(out[0] ?? [0, -999, 0])
+    return out
+  }, [tick])
+  return <Line points={pts} color="#22E5FF" lineWidth={3.2} toneMapped={false} />
+}
+
+/** Fake GPS dot and tether while a spoofer is dragging GPS away. */
+function ManualSpoof() {
+  const group = useRef<THREE.Group>(null)
+  const dot = useRef<THREE.Mesh>(null)
+  const link = useRef<any>(null)
+  useFrame((st) => {
+    const gps = manual.isOn() ? manual.gps() : null
+    const active = !!gps && manual.gpsOffM() > 60
+    if (group.current) group.current.visible = active
+    if (!active || !gps) return
+    const p = toV3(gps, manual.alt())
+    dot.current?.position.copy(p)
+    dot.current?.scale.setScalar(1 + 0.25 * Math.sin(st.clock.elapsedTime * 5))
+    const a = planePos(0)
+    link.current?.geometry.setPositions([a.x, a.y, a.z, p.x, p.y, p.z])
+  })
+  return (
+    <group ref={group} visible={false}>
+      <Line ref={link} points={[[0, 0, 0], [1, 0, 0]]} color="#ffffff" lineWidth={1} transparent opacity={0.45} dashed dashSize={1} gapSize={1.2} />
+      <mesh ref={dot}>
+        <sphereGeometry args={[0.9, 20, 20]} />
+        <meshBasicMaterial color="#FF3D6E" toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
 export default function Scene() {
+  const flying = useNav((s) => s.manual)
   return (
     <Canvas
       camera={{ fov: 42, near: 0.5, far: 3000 }}
@@ -481,12 +589,22 @@ export default function Scene() {
     >
       <color attach="background" args={[BG]} />
       <Terrain />
-      <CompareTracks />
-      <Track k="ours" color="#22E5FF" width={3.2} />
-      <SpoofTrack />
+      {flying ? (
+        <>
+          <Zones />
+          <ManualTrail />
+          <ManualSpoof />
+        </>
+      ) : (
+        <>
+          <CompareTracks />
+          <Track k="ours" color="#22E5FF" width={3.2} />
+          <SpoofTrack />
+          <Waypoint />
+        </>
+      )}
       <SpoofLabel />
       <Aircraft />
-      <Waypoint />
       <CameraRig />
       <EffectComposer>
         <Bloom mipmapBlur intensity={0.9} luminanceThreshold={0.55} luminanceSmoothing={0.2} />

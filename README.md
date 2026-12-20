@@ -43,6 +43,12 @@ The build uses relative paths and hash routing, so `dist/` can be hosted anywher
 | Focus mode | Focus button | F |
 | Tabs: Navigation, Sensors, Compare | top bar | 1, 2, 3 |
 
+### Take control (fly it yourself)
+
+The **Take control** button in the top bar hands you the aircraft from wherever the replay is. Steer with **A / D** or **← / →**, change speed with **W / S** or **↑ / ↓**, pause with **Space**, and hand back with **Esc** or **Back to replay**. On touch screens, hold the on-screen W/A/S/D keys in the flight bar.
+
+The map shows zones along the demo route: **GPS jamming** (amber), **GPS spoofing** (red), **Cloud cover** (grey, Vision unavailable) and the **flat magnetic map** (violet). Fly into one and the trust engine reacts live: GPS gets jammed, or dragged away and then down-weighted and excluded, Vision drops out under cloud, MagNav weakens over flat ground, and the panels, alerts and confidence ring all follow. The logic lives in `src/nav/manual.ts`.
+
 View presets: **Chase** (behind the aircraft), **Top** (map view), **3D** (oblique). The compass turns the map north-up.
 
 **Compare** shows the four tracks (true path, INS only, MagNav + INS, fixed weights) and a four-way error chart. **Sensors** breaks each source's trust into context and consistency.

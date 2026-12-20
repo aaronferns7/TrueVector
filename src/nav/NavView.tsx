@@ -6,14 +6,15 @@ import {
 import { Icon, Mark, SourceIcon } from '../ui/icons'
 import { nav, startClock, useNav, type Tab, type ViewPreset } from './store'
 import { camApi } from './camApi'
+import { manual } from './manual'
 import './nav.css'
 
 const Scene = lazy(() => import('./Scene'))
 
-/** Current replay step, refreshed whenever the integer second changes. */
+/** Current replay step (or live step when flying), refreshed whenever the integer second changes. */
 function useStep(): Step {
-  const sec = useNav((s) => Math.floor(s.t))
-  return stepAt(sec)
+  const sec = useNav((s) => (s.manual ? `m${Math.floor(s.mt)}` : Math.floor(s.t)))
+  return typeof sec === 'string' && manual.isOn() ? manual.step() : stepAt(typeof sec === 'number' ? sec : 0)
 }
 
 /** True for a few seconds after `key` changes, so a panel can brighten and pulse once. */
@@ -143,8 +144,9 @@ function NavStatus({ compact = false }: { compact?: boolean }) {
 
 function AlertPanel() {
   const t = useNav((s) => Math.floor(s.t))
+  useNav((s) => (s.manual ? Math.floor(s.mt) : -1))
   const why = useNav((s) => s.whyOpen)
-  const ev: ReplayEvent = currentEvent(t)
+  const ev: ReplayEvent = manual.isOn() ? manual.event() : currentEvent(t)
   const lit = useLit(ev.title)
   useEffect(() => nav.set({ whyOpen: false }), [ev.title])
   return (
@@ -212,23 +214,28 @@ function SourceChain() {
 const SRC_COL: Record<SourceId, string> = { gps: '#EAF2FF', ins: '#22E5FF', magnav: '#8B6CFF', vision: '#6FA8FF', terrain: '#D58BFF' }
 
 function TrustOverTime() {
-  const sec = useNav((s) => Math.floor(s.t))
+  const flying = useNav((s) => s.manual)
+  const sec = useNav((s) => Math.floor(s.manual ? s.mt : s.t))
   const W = 360, H = 96, WIN = 240
+  // when flying, the history starts at the moment the user took control
+  const steps = flying && manual.isOn() ? manual.history() : REPLAY
+  const at = (t: number) => (flying ? steps[Math.min(steps.length - 1, t)] : steps[t])
   const start = Math.max(0, sec - WIN)
   const x0 = Math.max(0, sec - WIN) // left edge of the window
   const paths = useMemo(() => {
     const out: Record<string, string> = {}
+    if (!steps.length) return out
     for (const id of SOURCES) {
       let d = ''
       for (let t = start; t <= sec; t += 2) {
         const x = ((t - x0) / WIN) * W
-        const y = H - 6 - REPLAY[t].trust[id] * (H - 12)
+        const y = H - 6 - at(t).trust[id] * (H - 12)
         d += `${d ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
       }
       out[id] = d
     }
     return out
-  }, [sec, start, x0])
+  }, [sec, start, x0, flying])
   return (
     <Panel className="p-tot" title="Trust over time · last 4 min">
       <svg viewBox={`0 0 ${W} ${H}`} className="spark" preserveAspectRatio="none">
@@ -250,8 +257,13 @@ function TrustOverTime() {
 }
 
 function CompareChart() {
-  const sec = useNav((s) => Math.floor(s.t))
+  const flying = useNav((s) => s.manual)
+  const sec = useNav((s) => Math.floor(s.manual ? s.mt : s.t))
   const W = 420, H = 150
+  const steps = flying && manual.isOn() ? manual.history() : REPLAY
+  // when flying, the chart spans the time since taking control (at least 5 minutes)
+  const span = flying ? Math.max(300, steps.length) : DURATION
+  const liveKey = flying ? sec : -1
   const ymax = Math.log10(6000), ymin = Math.log10(5)
   const y = (m: number) => H - 8 - ((Math.log10(Math.max(5, m)) - ymin) / (ymax - ymin)) * (H - 16)
   const series = [
@@ -264,12 +276,12 @@ function CompareChart() {
     () =>
       series.map((s) => {
         let d = ''
-        for (let t = 0; t < REPLAY.length; t += 6) d += `${d ? 'L' : 'M'}${((t / DURATION) * W).toFixed(1)},${y(REPLAY[t].errM[s.k]).toFixed(1)}`
+        for (let t = 0; t < steps.length; t += flying ? 2 : 6) d += `${d ? 'L' : 'M'}${((t / span) * W).toFixed(1)},${y(steps[t].errM[s.k]).toFixed(1)}`
         return d
       }),
-    [],
+    [flying, liveKey],
   )
-  const cur = stepAt(sec)
+  const cur = flying && manual.isOn() ? manual.step() : stepAt(sec)
   return (
     <Panel className="p-compare" title="Position error · four systems (log scale)">
       <svg viewBox={`0 0 ${W} ${H}`} className="spark tall" preserveAspectRatio="none">
@@ -279,13 +291,13 @@ function CompareChart() {
             <text x="4" y={y(m) - 3} className="axis">{m >= 1000 ? '1 km' : `${m} m`}</text>
           </g>
         ))}
-        {EVENTS.filter((e) => e.marker).map((e) => (
+        {!flying && EVENTS.filter((e) => e.marker).map((e) => (
           <line key={e.t} x1={(e.t / DURATION) * W} x2={(e.t / DURATION) * W} y1="0" y2={H} className="evline" />
         ))}
         {paths.map((d, i) => (
           <path key={i} d={d} stroke={series[i].col} strokeWidth={series[i].k === 'ours' ? 2.4 : 1.4} />
         ))}
-        <line x1={(sec / DURATION) * W} x2={(sec / DURATION) * W} y1="0" y2={H} className="cursor" />
+        <line x1={(sec / span) * W} x2={(sec / span) * W} y1="0" y2={H} className="cursor" />
       </svg>
       <div className="legend">
         {series.map((s) => (
@@ -295,7 +307,7 @@ function CompareChart() {
           </span>
         ))}
       </div>
-      <p className="muted small">Map now shows all four tracks. White = true path.</p>
+      <p className="muted small">{flying ? 'Live flight: errors since you took control.' : 'Map now shows all four tracks. White = true path.'}</p>
     </Panel>
   )
 }
@@ -409,6 +421,7 @@ function TrustRing() {
 function TopBar({ onExit }: { onExit: () => void }) {
   const tab = useNav((s) => s.tab)
   const focus = useNav((s) => s.focus)
+  const flying = useNav((s) => s.manual)
   const tabs: [Tab, string][] = [['navigation', 'Navigation'], ['sensors', 'Sensors'], ['compare', 'Compare']]
   return (
     <header className="topbar">
@@ -425,20 +438,84 @@ function TopBar({ onExit }: { onExit: () => void }) {
         </nav>
       )}
       <div className="topbar-right">
+        <button
+          className={`focus-btn glass take-btn ${flying ? 'is-on' : ''}`}
+          onClick={() => (flying ? manual.stop() : manual.start())}
+          title={flying ? 'Hand control back and return to the replay' : 'Fly the aircraft yourself with WASD or the arrow keys'}
+        >
+          <Icon name="plane" size={18} /> {flying ? 'Back to replay' : 'Take control'}
+        </button>
         <button className={`focus-btn glass ${focus ? 'is-on' : ''}`} onClick={() => nav.set({ focus: !focus })}>
           <Icon name="focus" size={18} /> Focus <kbd>F</kbd>
         </button>
-        <span className="badge"><i /> REPLAY · SIMULATED DATA</span>
+        <span className="badge"><i /> {flying ? 'MANUAL FLIGHT · SIMULATED SENSORS' : 'REPLAY · SIMULATED DATA'}</span>
       </div>
     </header>
+  )
+}
+
+// ---------- take control: flight bar (replaces the replay bar while flying) ----------
+function HoldKey({ k, label, children }: { k: string; label: string; children: React.ReactNode }) {
+  return (
+    <button
+      className="hold"
+      aria-label={label}
+      onPointerDown={(e) => {
+        ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+        manual.press(k, true)
+      }}
+      onPointerUp={() => manual.press(k, false)}
+      onPointerCancel={() => manual.press(k, false)}
+      onPointerLeave={() => manual.press(k, false)}
+    >
+      {children}
+    </button>
+  )
+}
+
+function FlightBar() {
+  const mt = useNav((s) => s.mt)
+  const playing = useNav((s) => s.playing)
+  const hud = manual.isOn() ? manual.hud() : null
+  if (!hud) return null
+  return (
+    <div className="replay glass flightbar">
+      <button className="play" onClick={() => nav.set({ playing: !playing })} aria-label={playing ? 'Pause' : 'Resume'}>
+        <Icon name={playing ? 'pause' : 'play'} size={22} />
+      </button>
+      <span className="num time">{fmtTime(mt)}</span>
+      <div className="fb-read">
+        <span className="label">Speed</span>
+        <b className="num">{hud.speedKt} kt</b>
+      </div>
+      <div className="fb-read">
+        <span className="label">Heading</span>
+        <b className="num">{String(hud.headingDeg).padStart(3, '0')}°</b>
+      </div>
+      <div className="fb-read fb-zone">
+        <span className="label">Zone</span>
+        <b className={hud.zone ? `zone-txt zone-${hud.zone.kind}` : ''}>{hud.edge ? 'Edge of map · turning back' : hud.zone ? hud.zone.label : 'Clear'}</b>
+      </div>
+      <div className="fb-keys">
+        <HoldKey k="arrowleft" label="Turn left"><kbd>A</kbd></HoldKey>
+        <div className="fb-col">
+          <HoldKey k="arrowup" label="Speed up"><kbd>W</kbd></HoldKey>
+          <HoldKey k="arrowdown" label="Slow down"><kbd>S</kbd></HoldKey>
+        </div>
+        <HoldKey k="arrowright" label="Turn right"><kbd>D</kbd></HoldKey>
+        <span className="fb-hint">or arrow keys · <kbd>Esc</kbd> to hand back</span>
+      </div>
+    </div>
   )
 }
 
 export default function NavView({ onExit }: { onExit: () => void }) {
   const tab = useNav((s) => s.tab)
   const focus = useNav((s) => s.focus)
+  const flying = useNav((s) => s.manual)
 
   useEffect(() => startClock(), [])
+  useEffect(() => () => manual.stop(), [])
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __nav: typeof nav }).__nav = nav
   }, [])
@@ -454,6 +531,8 @@ export default function NavView({ onExit }: { onExit: () => void }) {
       else if (e.key === '2') nav.set({ tab: 'sensors' })
       else if (e.key === '3') nav.set({ tab: 'compare' })
       else if (e.key === 'r' || e.key === 'R') nav.set({ follow: true })
+      else if (e.key === 'Escape' && s.manual) manual.stop()
+      else if (s.manual) return // arrows steer while flying
       else if (e.key === 'ArrowRight') nav.seek(s.t + 15)
       else if (e.key === 'ArrowLeft') nav.seek(s.t - 15)
     }
@@ -497,7 +576,7 @@ export default function NavView({ onExit }: { onExit: () => void }) {
           <div className="bottom-center"><SourceChain /></div>
         </>
       )}
-      <ReplayBar />
+      {flying ? <FlightBar /> : <ReplayBar />}
     </div>
   )
 }
